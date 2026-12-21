@@ -1,3 +1,5 @@
+using ATS_Checker_Job_Application_Web_Service.Extensions;
+using Asp.Versioning;
 using JobApplication.Application.Features.Chat;
 using JobApplication.Application.Features.Chat.DTOs;
 using JobApplication.Application.Patterns;
@@ -8,7 +10,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace ATS_Checker_Job_Application_Web_Service.Controllers;
 
 [ApiController]
-[Route("api/chats")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/chats")]
 [Authorize(Roles = "User,Recruiter")]
 public sealed class ChatsController : ControllerBase
 {
@@ -18,19 +21,16 @@ public sealed class ChatsController : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof(GenericResult<CreateChatResponseDTO>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Create([FromBody] CreateChatRequestDTO request, CancellationToken ct) =>
-        ToActionResult(await _mediator.Send(new CreateChatCommand(request), ct));
+        (await _mediator.Send(new CreateChatCommand(request), ct)).ToActionResult(this);
 
     [HttpGet("mine")]
     [ProducesResponseType(typeof(GenericResult<PaginatedResult<ChatResponseDTO>>), StatusCodes.Status200OK)]
 
     public async Task<IActionResult> GetMine([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) =>
-        ToActionResult(await _mediator.Send(new GetMyChatsQuery(page, pageSize), ct));
+        (await _mediator.Send(new GetMyChatsQuery(page, pageSize), ct)).ToActionResult(this);
 
     [HttpGet("{chatId:guid}")]
     [ProducesResponseType(typeof(GenericResult<ChatResponseDTO>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetById(Guid chatId, CancellationToken ct) =>
-        ToActionResult(await _mediator.Send(new GetChatByIdQuery(chatId), ct));
-
-    private ActionResult ToActionResult<T>(GenericResult<T> result) =>
-        result.IsSuccess ? Ok(result) : BadRequest(result);
+        (await _mediator.Send(new GetChatByIdQuery(chatId), ct)).ToActionResult(this);
 }

@@ -1,6 +1,9 @@
 
 using ATS_Checker_Job_Application_Web_Service.Configurations;
+using ATS_Checker_Job_Application_Web_Service.Hangfire;
 using ATS_Checker_Job_Application_Web_Service.Middleware;
+using Asp.Versioning;
+using Asp.Versioning.ApiExplorer;
 using ATS_Checker_Job_Application_Web_Service.RateLimiting;
 using Hangfire;
 using JobApplication.Application;
@@ -9,8 +12,10 @@ using JobApplication.Infrastructure;
 using JobApplication.Infrastructure.Security;
 using JobApplication.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Swashbuckle.AspNetCore.SwaggerGen;
 using System.Security.Claims;
 using System.Text;
 
@@ -19,6 +24,22 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddControllers();
+
+//. API versioning: version comes from the URL (api/v1/...). Requests without a
+//. version use the default version, so old clients keep working.
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1, 0);
+    options.AssumeDefaultVersionWhenUnspecified = true;
+    options.ReportApiVersions = true;
+    options.ApiVersionReader = new UrlSegmentApiVersionReader(); 
+})
+.AddMvc()
+.AddApiExplorer(options =>
+{
+    options.GroupNameFormat = "'v'VVV";
+    options.SubstituteApiVersionInUrl = true;
+});
 
 
 //. (In Development only) 
@@ -59,6 +80,9 @@ if (!runningEf && builder.Environment.IsDevelopment())
             [new OpenApiSecuritySchemeReference("Bearer", document)] = []
         });
     });
+
+    //. One Swagger document/page for each API version (v1, and any version added later).
+    builder.Services.AddTransient<IConfigureOptions<SwaggerGenOptions>, ConfigureSwaggerOptions>();
 }
 
 // ── 1. Clean Architecture layers ─────────────────────────────────────────────
@@ -145,10 +169,19 @@ using (var scope = app.Services.CreateScope())
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI(c =>
+    app.UseSwaggerUI(options =>
     {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "ATS Checker API v1");
-        c.RoutePrefix = string.Empty; // serve Swagger UI at app root
+        //. Add one entry in the version list for each API version.
+        var provider = app.Services.GetRequiredService<IApiVersionDescriptionProvider>();
+
+        foreach (ApiVersionDescription description in provider.ApiVersionDescriptions)
+        {
+            options.SwaggerEndpoint(
+                $"/swagger/{description.GroupName}/swagger.json",
+                $"ATS Checker API {description.GroupName.ToUpperInvariant()}");
+        }
+
+        options.RoutePrefix = string.Empty; // serve Swagger UI at app root
     });
 }
 
@@ -161,7 +194,12 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.UseHangfireDashboard();
+//. The Hangfire dashboard is not public: only an Admin user, the configured
+//. dashboard credentials (HTTP Basic), or a local request in Development can open it.
+app.MapHangfireDashboard("/hangfire", new DashboardOptions
+{
+    Authorization = [new HangfireDashboardAuthorizationFilter(builder.Configuration, app.Environment)]
+});
 
 app.MapControllers();
 

@@ -1,5 +1,6 @@
 using ATS_Checker_Job_Application_Web_Service.Extensions;
 using ATS_Checker_Job_Application_Web_Service.RateLimiting;
+using Asp.Versioning;
 using JobApplication.Application.Common.Errors;
 using JobApplication.Application.Features.Auth;
 using JobApplication.Application.Features.Auth.DTOs;
@@ -12,7 +13,8 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace ATS_Checker_Job_Application_Web_Service.Controllers
 {
     [ApiController]
-    [Route("api/auth")]
+    [ApiVersion("1.0")]
+    [Route("api/v{version:apiVersion}/auth")]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     public class AuthController : ControllerBase
     {

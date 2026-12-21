@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using JobApplication.Application.Features.Candidate;
 using JobApplication.Application.Features.Candidate.DTOs;
 using JobApplication.Application.Patterns;
@@ -10,7 +11,8 @@ using System.Runtime.ConstrainedExecution;
 namespace ATS_Checker_Job_Application_Web_Service.Controllers;
 
 [ApiController]
-[Route("api/candidates")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/candidates")]
 public sealed class CandidatesController : ControllerBase
 {
     private readonly IMediator _mediator;

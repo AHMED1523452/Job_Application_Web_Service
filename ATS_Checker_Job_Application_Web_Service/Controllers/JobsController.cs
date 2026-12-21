@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using JobApplication.Application.Features.Jobs;
 using JobApplication.Application.Features.Jobs.DTOs;
 using JobApplication.Application.Patterns;
@@ -9,7 +10,8 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace ATS_Checker_Job_Application_Web_Service.Controllers
 {
     [ApiController]
-    [Route("api/jobs")]
+    [ApiVersion("1.0")]
+    [Route("api/v{version:apiVersion}/jobs")]
     public sealed class JobsController : ControllerBase
     {
         private readonly IMediator _mediator;
@@ -150,7 +152,6 @@ namespace ATS_Checker_Job_Application_Web_Service.Controllers
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<GenericResult<JobListItemsResponseDTO>>> Save(
             Guid id,
-            [FromBody] SavedJobRequestDTO request,
             CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new SaveJobCommand(id), cancellationToken);

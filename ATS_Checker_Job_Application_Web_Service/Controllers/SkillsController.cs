@@ -1,6 +1,6 @@
-﻿using JobApplication.Application.Features.Skills;
-using JobApplication.Application.Features.Skills.DTOs;
+﻿using Asp.Versioning;
 using JobApplication.Application.Features.Skills;
+using JobApplication.Application.Features.Skills.DTOs;
 using JobApplication.Application.Patterns;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +10,8 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace ATS_Checker_Job_Application_Web_Service.Controllers
 {
     [ApiController]
-    [Route("api/skills")]
+    [ApiVersion("1.0")]
+    [Route("api/v{version:apiVersion}/skills")]
     public class SkillsController : ControllerBase
     {
         private readonly IMediator mediator;
@@ -63,10 +64,10 @@ namespace ATS_Checker_Job_Application_Web_Service.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [Authorize]
         public async Task<ActionResult<GenericResult<PaginatedResult<SkillsDTO>>>> 
-                            GetSkills([FromQuery] int page,
-                                      [FromQuery] int pageSize,
-                                      [FromQuery] string? search,
-                                      CancellationToken cancellationToken)
+                            GetSkills([FromQuery] int page = 1,
+                                      [FromQuery] int pageSize = 10,
+                                      [FromQuery] string? search = null,
+                                      CancellationToken cancellationToken = default)
         {
             var result = await mediator.Send(new GetSkillsQuery(page, pageSize, search), cancellationToken);
             if (!result.IsSuccess) return NotFound(result);

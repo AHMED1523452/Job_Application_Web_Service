@@ -12,9 +12,13 @@ namespace JobApplication.Application.Interfaces
     public interface IUserService
     {
         /// <summary>
-        /// Get all users.
+        /// Get a page of users, with an optional search on name or email.
         /// </summary>
-        Task<GenericResult<List<UserResponseDTO>>> GetAllUsersAsync(CancellationToken cancellationToken = default);
+        Task<GenericResult<PaginatedResult<UserResponseDTO>>> GetAllUsersAsync(
+            int page = 1,
+            int pageSize = 10,
+            string? search = null,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get user by ID.

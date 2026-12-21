@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using JobApplication.Application.Features.HrProfile;
 using JobApplication.Application.Features.HrProfile.DTOs;
 using JobApplication.Application.Patterns;
@@ -9,7 +10,8 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace ATS_Checker_Job_Application_Web_Service.Controllers;
 
 [ApiController]
-[Route("api/hrprofile")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/hrprofile")]
 [Authorize(Roles = "Recruiter")]
 public sealed class HrProfileController : ControllerBase
 {

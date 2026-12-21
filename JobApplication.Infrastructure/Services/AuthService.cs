@@ -357,7 +357,7 @@ namespace JobApplication.Infrastructure.Services
 
             var html = OtpEmailHtmlBuilder.Build(
                 "Reset your password",
-                "Use the code below to reset your password. The code expires in 15 minutes. If you did not request this, you can ignore this email.",
+                "Use the code below to reset your password. If you did not request this, you can ignore this email.",
                 rawCode);
             await _emailNotificationQueue.QueueAsync(
                 user.Id, request.Email, "Reset your password", html,

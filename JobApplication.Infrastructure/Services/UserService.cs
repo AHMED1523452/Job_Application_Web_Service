@@ -4,7 +4,7 @@ using JobApplication.Application.Patterns;
 using JobApplication.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
+using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,9 +23,31 @@ namespace JobApplication.Infrastructure.Services
             _userManager = userManager;
         }
 
-        public async Task<GenericResult<List<UserResponseDTO>>> GetAllUsersAsync(CancellationToken cancellationToken = default)
+        public async Task<GenericResult<PaginatedResult<UserResponseDTO>>> GetAllUsersAsync(
+            int page = 1,
+            int pageSize = 10,
+            string? search = null,
+            CancellationToken cancellationToken = default)
         {
-            var users = await _userManager.Users
+            var safePage = page <= 0 ? 1 : page;
+            var safePageSize = pageSize <= 0 ? 10 : Math.Min(pageSize, 100);
+
+            var query = _userManager.Users.AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim();
+                query = query.Where(u =>
+                    u.FullName.Contains(term) ||
+                    (u.Email != null && u.Email.Contains(term)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var users = await query
+                .OrderBy(u => u.FullName)
+                .Skip((safePage - 1) * safePageSize)
+                .Take(safePageSize)
                 .Select(u => new UserResponseDTO(
                     u.Id,
                     u.Email ?? string.Empty,
@@ -35,7 +57,21 @@ namespace JobApplication.Infrastructure.Services
                     u.IsRevoked))
                 .ToListAsync(cancellationToken);
 
-            return await Result.SuccessAsync(users, "Users retrieved successfully.");
+            var result = new PaginatedResult<UserResponseDTO>
+            {
+                IsSuccess = true,
+                Items = users,
+                Message = "Users retrieved successfully.",
+                Pagination = new PaginationMetadata
+                {
+                    Page = safePage,
+                    PageSize = safePageSize,
+                    TotalCount = totalCount,
+                    TotalPages = (int)Math.Ceiling(totalCount / (double)safePageSize)
+                }
+            };
+
+            return await Result.SuccessAsync(result, "Users retrieved successfully.");
         }
 
         public async Task<GenericResult<UserResponseDTO>> GetUserByIdAsync(Guid userId, CancellationToken cancellationToken = default)

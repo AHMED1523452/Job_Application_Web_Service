@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using JobApplication.Application.Features.JobApplication;
 using JobApplication.Application.Features.JobApplication.DTOs;
 using JobApplication.Application.Patterns;
@@ -9,7 +10,8 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace ATS_Checker_Job_Application_Web_Service.Controllers;
 
 [ApiController]
-[Route("api/job-applications")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/job-applications")]
 [Authorize]
 public sealed class JobApplicationController : ControllerBase
 {

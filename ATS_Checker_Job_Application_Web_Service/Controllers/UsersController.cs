@@ -1,3 +1,6 @@
+using ATS_Checker_Job_Application_Web_Service.Extensions;
+using ATS_Checker_Job_Application_Web_Service.RateLimiting;
+using Asp.Versioning;
 using JobApplication.Application.Features.Users;
 using JobApplication.Application.Features.Users.DTOs;
 using JobApplication.Application.Patterns;
@@ -9,9 +12,10 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace ATS_Checker_Job_Application_Web_Service.Controllers
 {
     [ApiController]
-    [Route("api/users")]
+    [ApiVersion("1.0")]
+    [Route("api/v{version:apiVersion}/users")]
     [Authorize]
-    [EnableRateLimiting("Users")]
+    [EnableRateLimiting(RateLimitPolicies.Users)]
     public class UsersController : ControllerBase
     {
         private readonly IMediator _mediator;
@@ -23,42 +27,42 @@ namespace ATS_Checker_Job_Application_Web_Service.Controllers
 
         [HttpGet]
         [Authorize(Roles = "Admin")]
-        [ProducesResponseType(typeof(GenericResult<List<UserResponseDTO>>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        public async Task<ActionResult<GenericResult<List<UserResponseDTO>>>> GetUsers(
-            CancellationToken cancellationToken)
+        [ApiVersion("2.0")]
+        [ApiVersion("1.0")]
+        [ProducesResponseType(typeof(GenericResult<PaginatedResult<UserResponseDTO>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        public async Task<ActionResult<GenericResult<PaginatedResult<UserResponseDTO>>>> GetUsers(
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string? search = null,
+            CancellationToken cancellationToken = default)
         {
-            var result = await _mediator.Send(new GetUsersQuery(), cancellationToken);
+            var result = await _mediator.Send(new GetUsersQuery(page, pageSize, search), cancellationToken);
 
-            if (!result.IsSuccess)
-                return BadRequest(result);
-
-            return Ok(result);
+            return result.ToActionResult(this);
         }
 
         [HttpGet("{userId:guid}")]
         [ProducesResponseType(typeof(GenericResult<UserResponseDTO>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<GenericResult<UserResponseDTO>>> GetUserById(
             Guid userId, CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetUserByIdQuery(userId), cancellationToken);
 
-            if (!result.IsSuccess)
-                return NotFound(result);
-
-            return Ok(result);
+            return result.ToActionResult(this);
         }
 
         [HttpPut("{userId:guid}")]
         [ProducesResponseType(typeof(GenericResult<UserResponseDTO>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<GenericResult<UserResponseDTO>>> UpdateUser(
             Guid userId,
             [FromBody] UpdateUserRequestDTO request,
@@ -66,28 +70,22 @@ namespace ATS_Checker_Job_Application_Web_Service.Controllers
         {
             var result = await _mediator.Send(new UpdateUserCommand(userId, request), cancellationToken);
 
-            if (!result.IsSuccess)
-                return BadRequest(result);
-
-            return Ok(result);
+            return result.ToActionResult(this);
         }
 
         [HttpDelete("{userId:guid}")]
         [Authorize(Roles = "Admin")]
         [ProducesResponseType(typeof(GenericResult<bool>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<ActionResult<GenericResult<bool>>> DeleteUser(
             Guid userId, CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new DeleteUserCommand(userId), cancellationToken);
 
-            if (!result.IsSuccess)
-                return NotFound(result);
-
-            return Ok(result);
+            return result.ToActionResult(this);
         }
     }
 }

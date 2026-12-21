@@ -1,9 +1,12 @@
-using MediatR;
+﻿using MediatR;
 using JobApplication.Application.Patterns;
-using System.Collections.Generic;
 using JobApplication.Application.Features.Users.DTOs;
 
 namespace JobApplication.Application.Features.Users
 {
-    public record GetUsersQuery() : IRequest<GenericResult<List<UserResponseDTO>>>;
+    public record GetUsersQuery(
+        int Page = 1,
+        int PageSize = 10,
+        string? Search = null
+    ) : IRequest<GenericResult<PaginatedResult<UserResponseDTO>>>;
 }
