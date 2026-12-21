@@ -60,8 +60,7 @@ namespace JobApplication.Infrastructure.Services
             if (extraction is null || extraction.Status == CvExtractionStatus.Completed)
                 return;
 
-            extraction.Status = CvExtractionStatus.Processing;
-            extraction.ErrorMessage = null;
+            extraction.MarkProcessing();
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             try
@@ -80,9 +79,7 @@ namespace JobApplication.Infrastructure.Services
                 if (fileExtension == ".pdf" && _validator.IsPdfNeedsOcr(extractedText))
                     extractedText = _ocrService.ExtractTextFromImage(fileBytes);
 
-                extraction.ExtractedText = extractedText;
-                extraction.Status = CvExtractionStatus.Completed;
-                extraction.CompletedAtUtc = DateTime.UtcNow;
+                extraction.Complete(extractedText);
 
                 //. Set-based update: the CV row is updated in the database without being tracked in memory.
                 await _unitOfWork.Repository<Domain.Entities.CandidateCVs>().ExecuteUpdateAsync(
@@ -102,9 +99,7 @@ namespace JobApplication.Infrastructure.Services
             {
                 //. Persist the failure on the extraction row so consumers can read the reason
                 //. instead of dereferencing a null ExtractedText.
-                extraction.Status = CvExtractionStatus.Failed;
-                extraction.ErrorMessage = exception.Message;
-                extraction.CompletedAtUtc = DateTime.UtcNow;
+                extraction.Fail(exception.Message);
 
                 try
                 {

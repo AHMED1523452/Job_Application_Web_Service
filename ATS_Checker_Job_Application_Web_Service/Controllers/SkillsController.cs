@@ -1,6 +1,6 @@
-﻿using JobApplication.Application.Features.Skills.Commands;
+﻿using JobApplication.Application.Features.Skills;
 using JobApplication.Application.Features.Skills.DTOs;
-using JobApplication.Application.Features.Skills.Queries;
+using JobApplication.Application.Features.Skills;
 using JobApplication.Application.Patterns;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;

@@ -1,16 +1,18 @@
 
+using ATS_Checker_Job_Application_Web_Service.Configurations;
 using ATS_Checker_Job_Application_Web_Service.Middleware;
+using ATS_Checker_Job_Application_Web_Service.RateLimiting;
 using Hangfire;
 using JobApplication.Application;
 using JobApplication.Application.Interfaces;
 using JobApplication.Infrastructure;
+using JobApplication.Infrastructure.Security;
 using JobApplication.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using System.Security.Claims;
 using System.Text;
-using System.Threading.RateLimiting;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -26,7 +28,9 @@ builder.Services.AddControllers();
 // which can cause design-time host creation to load Swashbuckle types and
 // fail if assembly versions don't match. Skip Swagger registration during EF runs.
 var argsList = Environment.GetCommandLineArgs();
-var runningEf = argsList.Any(a => a.Equals("ef", StringComparison.OrdinalIgnoreCase) || a.IndexOf("ef", StringComparison.OrdinalIgnoreCase) >= 0);
+var runningEf = argsList.Any(a => a.Equals("ef", StringComparison.OrdinalIgnoreCase) || 
+                                  a.IndexOf("ef", StringComparison.OrdinalIgnoreCase) >= 0);
+
 if (!runningEf && builder.Environment.IsDevelopment())
 {
     builder.Services.AddEndpointsApiExplorer();
@@ -67,83 +71,45 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<ICurrentUserService, CurrentUserService>();
 
 
-//. Rate Limiting configuration 
-var rateLimitSettings = builder.Configuration.GetSection("RateLimiting");
+builder.Services.AddProblemDetails();
 
-//. Get the rate limiting settings from configuration
-int permitLimit =Convert.ToInt32(rateLimitSettings.GetValue<int?>("PermitLimit"));
-int windowSeconds =Convert.ToInt32(rateLimitSettings.GetValue<int?>("WindowSeconds"));
-int queueLimit =Convert.ToInt32(rateLimitSettings.GetValue<int?>("QueueLimit"));
-
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown-client",
-            factory: option => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = permitLimit,
-                Window = TimeSpan.FromSeconds(windowSeconds),
-                QueueLimit = queueLimit,
-                AutoReplenishment = true
-            }));
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        context.HttpContext.Response.ContentType = "application/json";
-        await context.HttpContext.Response.WriteAsJsonAsync(new
-        {
-            IsSuccess = false,
-            Message = "Too many requests. Please retry later."
-        }, cancellationToken);
-    };
-
-    options.AddPolicy("Auth", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown-client",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 10,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0,
-                AutoReplenishment = true
-            }));
-
-    options.AddPolicy("Upload", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown-client",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 5,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0,
-                AutoReplenishment = true
-            }));
-
-    options.AddPolicy("Users", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown-client",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 30,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0,
-                AutoReplenishment = true
-            }));
-});
+builder.Services.AddAppRateLimiting(builder.Configuration);
 
 
-//. Cors --> not best practice 
-builder.Services.AddCors(options =>
-    options.AddPolicy("AllowAll", policy =>
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader()));
+//. Cors Configuratios
+
+var corsSettings = builder.Configuration 
+    .GetSection("Cors")
+    .Get<CorsOptions>()
+    ?? throw new InvalidOperationException("The Cors configuration section is required.");
+
+//. Validation on the configuration after first run or start for the project 
+builder.Services.AddOptions<CorsOptions>()
+       .Bind(builder.Configuration.GetSection(CorsOptions.SectionName))
+       .Validate(options => options.IsValid(),
+                               "CORS must define unique HTTP(S) origins and explicit methods and headers; wildcard values are not allowed.")
+       .ValidateOnStart();
+
+//. the values that will be allowed from outside 
+builder.Services.AddCors(options => options.AddPolicy(CorsOptions.PolicyName, policy =>
+               policy.WithHeaders(corsSettings.AllowedHeaders)
+                     .WithOrigins(corsSettings.AllowedOrigins)
+                     .WithMethods(corsSettings.AllowedMethods)
+                     ));
 
 
-var jwtSecretKey = builder.Configuration["JwtSettings:SecretKEY"];
-if (string.IsNullOrWhiteSpace(jwtSecretKey))
-    throw new InvalidOperationException("Configuration value 'JwtSettings:SecretKEY' is required.");
+//. Jwt Bearer Configurations 
+var jwtOptions = builder.Configuration
+                          .GetSection(JwtSettings.SectionName)
+                          .Get<JwtSettings>() 
+                          ?? throw new InvalidOperationException("The Jwt Settings configuration section is required.");
+
+//. Valdiation on jwt values 
+var option = builder.Services
+    .AddOptions<JwtSettings>()
+    .Bind(builder.Configuration.GetSection(JwtSettings.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 //.Default Scheme 
 builder.Services.AddAuthentication(options =>
@@ -158,14 +124,13 @@ builder.Services.AddAuthentication(options =>
         ValidateAudience = true,
         ValidateIssuer = true,
         ValidateIssuerSigningKey = true,
-        ValidIssuer = builder.Configuration["JwtSettings:Issuer"],
-        ValidAudience = builder.Configuration["JwtSettings:Audience"],
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecretKey)),
+        ValidIssuer = builder.Configuration.GetSection(jwtOptions.Issuer).ToString(),
+        ValidAudience = builder.Configuration.GetSection(jwtOptions.Audience).ToString(),
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SecretKEY)),
         ClockSkew = TimeSpan.Zero,
         RoleClaimType = ClaimTypes.Role
     };
 });
-
 
 
 var app = builder.Build();
@@ -189,10 +154,10 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseMiddleware<GlobalExceptionMiddleware>();
-app.UseMiddleware<StopwatchMiddleware>();
 
 app.UseRouting();
 app.UseRateLimiter();
+
 app.UseAuthentication();
 app.UseAuthorization();
 

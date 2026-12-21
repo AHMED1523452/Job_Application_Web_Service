@@ -13,11 +13,11 @@ namespace JobApplication.Application.Interfaces
                                               string Email,
                                               string? UserName,
                                               string FullName,
-                                              string? role, CancellationToken cancellationToken);
+                                              string? role, CancellationToken cancellationToken = default);
         Task<string> GenerateRefreshTokenAsync(string Id,
                                                string Email,
                                                string? UserName,
                                                string FullName,
-                                               string? role, CancellationToken cancellationToken);
+                                               string? role, CancellationToken cancellationToken = default);
     }
 }

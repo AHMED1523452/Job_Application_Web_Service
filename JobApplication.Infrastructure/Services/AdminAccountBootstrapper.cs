@@ -13,10 +13,10 @@ namespace JobApplication.Infrastructure.Services
         private readonly ILogger<AdminAccountBootstrapper> _logger;
 
         public AdminAccountBootstrapper(
-            UserManager<ApplicationUser> userManager,
-            RoleManager<IdentityRole<Guid>> roleManager,
-            IConfiguration configuration,
-            ILogger<AdminAccountBootstrapper> logger)
+                                        UserManager<ApplicationUser> userManager,
+                                        RoleManager<IdentityRole<Guid>> roleManager,
+                                        IConfiguration configuration,
+                                        ILogger<AdminAccountBootstrapper> logger)
         {
             _userManager = userManager;
             _roleManager = roleManager;
@@ -36,6 +36,7 @@ namespace JobApplication.Infrastructure.Services
 
             var email = section["Email"];
             var fullName = section["FullName"];
+
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(fullName))
                 throw new InvalidOperationException("AdminBootstrap:Email and AdminBootstrap:FullName are required when a bootstrap password is configured.");
 

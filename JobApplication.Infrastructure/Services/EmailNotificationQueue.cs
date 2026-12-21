@@ -1,6 +1,7 @@
 using Hangfire;
 using JobApplication.Application.Interfaces;
 using JobApplication.Domain.Entities;
+using JobApplication.Domain.Factories;
 using Microsoft.Extensions.Logging;
 
 namespace JobApplication.Infrastructure.Services;
@@ -9,15 +10,18 @@ public sealed class EmailNotificationQueue : IEmailNotificationQueue
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IBackgroundJobService _backgroundJobs;
+    private readonly IModelFactory _modelFactory;
     private readonly ILogger<EmailNotificationQueue> _logger;
 
     public EmailNotificationQueue(
                                     IUnitOfWork unitOfWork,
                                     IBackgroundJobService backgroundJobs,
+                                    IModelFactory modelFactory,
                                     ILogger<EmailNotificationQueue> logger)
     {
         _unitOfWork = unitOfWork;
         _backgroundJobs = backgroundJobs;
+        _modelFactory = modelFactory;
         _logger = logger;   
     }
 
@@ -33,15 +37,12 @@ public sealed class EmailNotificationQueue : IEmailNotificationQueue
             ? subject
             : $"HireSense | {subject}";
 
-        var record = new EmailNotification
-        {
-            UserId = userId,
-            NotificationId = notificationId,
-            RecipientEmail = recipientEmail,
-            Subject = brandedSubject,
-            Body = subject,
-            Status = EmailStatus.Pending
-        };
+        var record = _modelFactory.CreateEmailNotification(
+            userId,
+            notificationId,
+            recipientEmail,
+            brandedSubject,
+            htmlBody);
 
         var repository = _unitOfWork.Repository<EmailNotification>();
         await repository.AddAsync(record, cancellationToken);
@@ -55,9 +56,7 @@ public sealed class EmailNotificationQueue : IEmailNotificationQueue
         }
         catch (Exception exception)
         {
-            record.Status = EmailStatus.Failed;
-            record.FailedAtUtc = DateTime.UtcNow;
-            record.ErrorMessage = $"Email could not be queued: {exception.Message}";
+            record.MarkAsFailed($"Email could not be queued: {exception.Message}", DateTime.UtcNow);
 
             await repository.EditAsync(record, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);

@@ -1,28 +1,57 @@
-﻿using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Text;
 
 namespace JobApplication.Domain.Entities
 {
     public class CandidateRecommendation : baseClass
     {
+        private CandidateRecommendation()
+        {
+        }
+
+        internal CandidateRecommendation(
+            Guid jobId,
+            Guid candidateProfileId,
+            decimal matchScore,
+            string? reason,
+            string actor,
+            string? ipAddress = null)
+            : base(actor, ipAddress)
+        {
+            JobId = jobId;
+            CandidateProfileId = candidateProfileId;
+            MatchScore = matchScore;
+            Reason = reason;
+        }
+
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
-        public Guid Id { get; set; }
-        public Guid JobId { get; set; }
+        public Guid Id { get; private set; }
 
-        public Jobs Job { get; set; } = null!;
+        public Guid JobId { get; private set; }
 
-        public Guid CandidateProfileId { get; set; }
+        public Jobs Job { get; private set; } = null!;
 
-        public CandidateProfile CandidateProfile { get; set; } = null!;
+        public Guid CandidateProfileId { get; private set; }
 
-        public decimal MatchScore { get; set; }
+        public CandidateProfile CandidateProfile { get; private set; } = null!;
 
-        public string? Reason { get; set; }
+        public decimal MatchScore { get; private set; }
 
-        public bool IsViewed { get; set; }
+        public string? Reason { get; private set; }
 
-        public bool IsDismissed { get; set; }
+        public bool IsViewed { get; private set; }
+
+        public bool IsDismissed { get; private set; }
+
+        public void MarkViewed(string actor, string? ipAddress = null)
+        {
+            IsViewed = true;
+            MarkUpdated(actor, ipAddress);
+        }
+
+        public void Dismiss(string actor, string? ipAddress = null)
+        {
+            IsDismissed = true;
+            MarkUpdated(actor, ipAddress);
+        }
     }
 }

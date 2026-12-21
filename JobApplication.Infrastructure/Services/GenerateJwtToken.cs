@@ -22,7 +22,7 @@ namespace JobApplication.Infrastructure.Services
                                                            string Email,
                                                            string? UserName,
                                                            string FullName, 
-                                                           string? role ,CancellationToken cancellationToken)
+                                                           string? role ,CancellationToken cancellationToken= default)
         {
             var tokenHandler = new JwtSecurityTokenHandler();
             var key = Encoding.UTF8.GetBytes(_jwtSettings.Value.SecretKEY);
@@ -65,7 +65,7 @@ namespace JobApplication.Infrastructure.Services
                                                            string Email,
                                                            string? UserName,
                                                            string FullName,
-                                                           string? role, CancellationToken cancellationToken)
+                                                           string? role, CancellationToken cancellationToken = default)
         {
             var tokenHandler = new JwtSecurityTokenHandler();
             var key = Encoding.UTF8.GetBytes(_jwtSettings.Value.SecretKEY);

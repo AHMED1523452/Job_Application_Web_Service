@@ -2,6 +2,7 @@ using System.Net;
 using JobApplication.Application.Interfaces;
 using JobApplication.Domain.Entities;
 using JobApplication.Domain.Enums;
+using JobApplication.Domain.Factories;
 
 namespace JobApplication.Application.Services;
 
@@ -20,19 +21,12 @@ public static class JobApplicationEventNotifier
                                           string emailSubject,
                                           CancellationToken cancellationToken)
     {
-        var notification = new Notification
-        {
-            UserId = recipientUserId,
-            Type = type,
-            Title = title,
-            Message = message,
-            IsRead = false,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-            CreatedBy = actorUserId.ToString(),
-            UpdatedBy = actorUserId.ToString()
-        };
+        var notification = new ModelFactory().CreateNotification(
+            recipientUserId,
+            type,
+            title,
+            message,
+            actorUserId.ToString());
 
         var repository = unitOfWork.Repository<Notification>();
         await repository.AddAsync(notification, cancellationToken);

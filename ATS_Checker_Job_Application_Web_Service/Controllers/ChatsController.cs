@@ -1,11 +1,9 @@
-using JobApplication.Application.Features.Chat.Commands;
+using JobApplication.Application.Features.Chat;
 using JobApplication.Application.Features.Chat.DTOs;
-using JobApplication.Application.Features.Chat.Queries;
 using JobApplication.Application.Patterns;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 
 namespace ATS_Checker_Job_Application_Web_Service.Controllers;
 

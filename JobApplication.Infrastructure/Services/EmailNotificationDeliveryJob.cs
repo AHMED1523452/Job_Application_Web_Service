@@ -34,10 +34,7 @@ namespace JobApplication.Infrastructure.Services
                 return;
 
             //. increasing the retries count for each calling for this function 
-            record.RetryCount++;
-            record.Status = EmailStatus.Pending;
-            record.FailedAtUtc = null;
-            record.ErrorMessage = null;
+            record.PrepareForRetry();
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -49,16 +46,13 @@ namespace JobApplication.Infrastructure.Services
                     record.Body,
                     cancellationToken);
 
-                record.Status = EmailStatus.Sent;
-                record.SentAtUtc = DateTime.UtcNow;
+                record.MarkAsSent(DateTime.UtcNow);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
             }
             catch (Exception exception)
             {
                 //. Editing with tracking in memory first 
-                record.Status = EmailStatus.Failed;
-                record.FailedAtUtc = DateTime.UtcNow;
-                record.ErrorMessage = exception.Message;
+                record.MarkAsFailed(exception.Message, DateTime.UtcNow);
 
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
                 _logger.LogError(exception, "Delivery failed for email notification {EmailNotificationId} (attempt {Attempt}).", record.Id, record.RetryCount);

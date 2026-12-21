@@ -21,8 +21,8 @@ namespace JobApplication.Infrastructure
     public static class DependencyInjection_Infrastructure
     {
         public static IServiceCollection AddInfrastructure(
-        this IServiceCollection services,
-        IConfiguration configuration)
+                                                    this IServiceCollection services,
+                                                    IConfiguration configuration)
         {
             //. had been added for the location point property 
             services.AddDbContext<AppDbContext>(options =>
@@ -34,17 +34,18 @@ namespace JobApplication.Infrastructure
 
             services.AddHangfireServer();
 
-            var distributedCache = configuration.GetSection("DistributedCache");
-            var redisConnection = distributedCache["ConnectionString"];
-            var redisInstanceName = distributedCache["InstanceName"];
-            var cacheExpirationMinutes = distributedCache.GetValue<int>("DefaultExpirationMinutes");
+            var cachOptions = configuration.GetSection(DistributedCacheSettings.SectionName)
+                                   .Get<DistributedCacheSettings>()
+                                   ?? throw new InvalidOperationException("Redis Configuration required");
+
+            var redisConnection = cachOptions.ConnectionString;
+            var redisInstanceName = cachOptions.InstanceName;
+            int cacheExpirationMinutes = cachOptions.DefaultExpirationMinutes;
+
             if (string.IsNullOrWhiteSpace(redisConnection)
                 || string.IsNullOrWhiteSpace(redisInstanceName)
                 || cacheExpirationMinutes <= 0)
                 throw new InvalidOperationException("DistributedCache connection, instance name, and positive expiration must be configured.");
-
-            //. Register distributed cache settings and services
-            services.Configure<DistributedCacheSettings>(distributedCache);
 
             services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisConnection));
             services.AddScoped<IApplicationCache, DistributedApplicationCache>();
@@ -86,29 +87,35 @@ namespace JobApplication.Infrastructure
             services.AddScoped<IJobDeadlineService, JobDeadlineService>();
             services.AddScoped<IEmailNotificationQueue, EmailNotificationQueue>();
             services.AddScoped<EmailNotificationDeliveryJob>();
+
             services.AddScoped<IEmailNotificationDeliveryJob>(provider =>
                 provider.GetRequiredService<EmailNotificationDeliveryJob>());
 
             //. Background job that extracts the text of an uploaded candidate CV
             services.AddScoped<ICvExtractionJob, CvExtractionJob>();
 
-            // Configure FluentEmail to deliver messages through the configured SMTP server.
-            var smtp = configuration.GetSection("SMTP");
-            var smtpHost = smtp["Host"];
-            var smtpPort = int.TryParse(smtp["Port"], out var configuredPort) ? configuredPort : 587;
-            var smtpUser = smtp["User"];
-            var smtpPassword = smtp["Password"]?.Trim();
+            //. SMTP Options Configuration 
+            var stmpOptions = configuration.GetSection(SMTPOptions.SectionName)
+                                           .Get<SMTPOptions>();
+
+            var smtpHost = stmpOptions!.Host;
+            var smtpPort = int.TryParse(stmpOptions.Port, out var configuredPort) 
+                                                ? configuredPort 
+                                                : 587;
+            var smtpUser = stmpOptions.User;
+            var smtpPassword = stmpOptions.Password?.Trim();
             if (string.Equals(smtpHost, "smtp.gmail.com", StringComparison.OrdinalIgnoreCase)
                 && smtpPassword is not null)
             {
                 // Google displays app passwords in groups for readability; SMTP expects the code without separators.
                 smtpPassword = string.Concat(smtpPassword.Where(character => !char.IsWhiteSpace(character)));
             }
-            var fromAddress = smtp["From"] ?? smtpUser;
-            var fromName = smtp["FromName"];
+            var fromAddress = smtpUser;
+            var fromName = stmpOptions.FromName;
 
             if (string.IsNullOrWhiteSpace(smtpHost) || string.IsNullOrWhiteSpace(fromAddress))
                 throw new InvalidOperationException("SMTP:Host and SMTP:From (or SMTP:User) must be configured.");
+
             if (string.IsNullOrWhiteSpace(smtpUser) || string.IsNullOrWhiteSpace(smtpPassword))
                 throw new InvalidOperationException(
                     "SMTP authentication is required. Configure SMTP:User and SMTP:Password (for example, the SMTP__Password environment variable). ");
@@ -129,7 +136,9 @@ namespace JobApplication.Infrastructure
 
 
             //. Configuration for JWT Settings 
-            services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+            services.Configure<JwtSettings>(configuration
+                                           .GetSection(JwtSettings.SectionName));
+
             services.AddScoped<IGenerateJwtToken, GenerateJwtToken>();
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<AdminAccountBootstrapper>();

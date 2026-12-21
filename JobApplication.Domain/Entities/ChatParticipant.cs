@@ -3,11 +3,28 @@ namespace JobApplication.Domain.Entities;
 /// <summary>Associates an application user with a chat and stores that participant's chat read position.</summary>
 public sealed class ChatParticipant
 {
-    public Guid ChatId { get; set; }
-    public Chat Chat { get; set; } = null!;
+    private ChatParticipant()
+    {
+    }
 
-    public Guid UserId { get; set; }
+    internal ChatParticipant(Chat chat, Guid userId, DateTime joinedAtUtc)
+    {
+        Chat = chat;
+        ChatId = chat.Id;
+        UserId = userId;
+        JoinedAtUtc = joinedAtUtc;
+    }
 
-    public DateTime JoinedAtUtc { get; set; }
-    public DateTime? LastReadAtUtc { get; set; }
+    public Guid ChatId { get; private set; }
+    public Chat Chat { get; private set; } = null!;
+
+    public Guid UserId { get; private set; }
+
+    public DateTime JoinedAtUtc { get; private set; }
+    public DateTime? LastReadAtUtc { get; private set; }
+
+    public void MarkAsRead(DateTime readAtUtc)
+    {
+        LastReadAtUtc = readAtUtc;
+    }
 }

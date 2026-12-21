@@ -1,6 +1,5 @@
-using JobApplication.Application.Features.Notifications.Commands;
+using JobApplication.Application.Features.Notifications;
 using JobApplication.Application.Features.Notifications.DTOs;
-using JobApplication.Application.Features.Notifications.Queries;
 using JobApplication.Application.Patterns;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;

@@ -1,19 +1,63 @@
 namespace JobApplication.Domain.Entities
 {
-    //. you consider that the cancellation will like Patching or updating
     public class baseClass
     {
-        public bool IsActive { get; set; } = true;
-        public bool IsArchived { get; set; } = false; 
-        public bool IsDeleted { get; set; } = false;
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
-        public DateTime? DeletedAt { get; set; } = null;
-        public string CreatedBy { get; set; } = "System";
-        public string UpdatedBy { get; set; } = "System";
-        public string? DeletedBy { get; set; } = null;
-        public string? CreatedByIp { get; set; } = null; 
-        public string? UpdatedByIp { get; set; } = null; 
-        public string? DeletedByIp { get; set; } = null; 
+        protected baseClass()
+        {
+        }
+
+        protected baseClass(string actor, string? ipAddress = null, bool isActive = true)
+        {
+            var now = DateTime.UtcNow;
+            IsActive = isActive;
+            CreatedAt = now;
+            UpdatedAt = now;
+            CreatedBy = string.IsNullOrWhiteSpace(actor) ? "System" : actor;
+            UpdatedBy = CreatedBy;
+            CreatedByIp = ipAddress;
+            UpdatedByIp = ipAddress;
+        }
+
+        public bool IsActive { get; private set; } = true;
+        public bool IsArchived { get; private set; }
+        public bool IsDeleted { get; private set; }
+        public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; private set; } = DateTime.UtcNow;
+        public DateTime? DeletedAt { get; private set; }
+        public string CreatedBy { get; private set; } = "System";
+        public string UpdatedBy { get; private set; } = "System";
+        public string? DeletedBy { get; private set; }
+        public string? CreatedByIp { get; private set; }
+        public string? UpdatedByIp { get; private set; }
+        public string? DeletedByIp { get; private set; }
+        public byte[] RowVersion { get; private set; } = [];
+
+        public void MarkUpdated(string actor, string? ipAddress = null)
+        {
+            UpdatedAt = DateTime.UtcNow;
+            UpdatedBy = string.IsNullOrWhiteSpace(actor) ? "System" : actor;
+            UpdatedByIp = ipAddress;
+        }
+
+        public void SetActive(bool isActive)
+        {
+            IsActive = isActive;
+        }
+
+        public void MarkArchived(string actor, string? ipAddress = null)
+        {
+            IsArchived = true;
+            IsActive = false;
+            MarkUpdated(actor, ipAddress);
+        }
+
+        public void MarkDeleted(string actor, string? ipAddress = null)
+        {
+            IsDeleted = true;
+            DeletedAt = DateTime.UtcNow;
+            DeletedBy = string.IsNullOrWhiteSpace(actor) ? "System" : actor;
+            DeletedByIp = ipAddress;
+            MarkUpdated(actor, ipAddress);
+        }
     }
 }

@@ -1,11 +1,11 @@
-using JobApplication.Application.Features.Candidate.Commands;
+using JobApplication.Application.Features.Candidate;
 using JobApplication.Application.Features.Candidate.DTOs;
-using JobApplication.Application.Features.Candidate.Queries;
 using JobApplication.Application.Patterns;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using System.Runtime.ConstrainedExecution;
 
 namespace ATS_Checker_Job_Application_Web_Service.Controllers;
 
@@ -115,6 +115,8 @@ public sealed class CandidatesController : ControllerBase
     [Authorize(Roles = "Recruiter,Admin")]
     [HttpGet]
     [ProducesResponseType(typeof(GenericResult<PaginatedResult<CandidateResponseDTO>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<GenericResult<PaginatedResult<CandidateResponseDTO>>>> GetAll(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
@@ -124,6 +126,8 @@ public sealed class CandidatesController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await _mediator.Send(new GetCandidatesQuery(page, pageSize, search, orderBy, orderDesc), cancellationToken);
+        if (result.IsFailure)
+            return BadRequest(result);
         return Ok(result);
     }
 

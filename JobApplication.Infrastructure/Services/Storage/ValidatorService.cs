@@ -26,8 +26,8 @@ namespace JobApplication.Infrastructure.Services.Storage
         {
             [FileCategory.CandidateCV] = 5 * 1024 * 1024, // 5 MB
             [FileCategory.ProfileImage] = 2 * 1024 * 1024, // 2 MB
-            [FileCategory.CompanyLogo] = 5 * 1024 * 1024, // 5 MB
-            [FileCategory.JobImage] = 10 * 1024 * 1024 // 10 MB
+            [FileCategory.CompanyLogo] = 2 * 1024 * 1024, // 2 MB
+            [FileCategory.JobImage] = 2 * 1024 * 1024 // 2 MB
         };
 
         private static readonly Dictionary<FileCategory, string[]> allowedContentTypes = new()

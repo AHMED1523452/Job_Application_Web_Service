@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ValidationFailed" xml:space="preserve">
+    <value>One or more validation errors occurred.</value>
+  </data>
+  <data name="InvalidRequest" xml:space="preserve">
+    <value>The request is invalid.</value>
+  </data>
+  <data name="UnexpectedError" xml:space="preserve">
+    <value>An unexpected error occurred. Please try again later.</value>
+  </data>
+  <data name="RateLimitExceeded" xml:space="preserve">
+    <value>Too many requests. Please retry later.</value>
+  </data>
+  <data name="ResourceNotFound" xml:space="preserve">
+    <value>The requested resource was not found.</value>
+  </data>
+  <data name="Forbidden" xml:space="preserve">
+    <value>You are not allowed to do this action.</value>
+  </data>
+  <data name="Unauthorized" xml:space="preserve">
+    <value>Authentication is required.</value>
+  </data>
+  <data name="OperationFailed" xml:space="preserve">
+    <value>The operation could not be completed.</value>
+  </data>
+  <data name="Auth.InvalidCredentials" xml:space="preserve">
+    <value>Invalid credentials.</value>
+  </data>
+  <data name="Auth.EmailAlreadyRegistered" xml:space="preserve">
+    <value>Email already registered.</value>
+  </data>
+  <data name="Auth.RoleNotConfigured" xml:space="preserve">
+    <value>The {0} role is not configured.</value>
+  </data>
+  <data name="Auth.UserNotFound" xml:space="preserve">
+    <value>No user was found with this data.</value>
+  </data>
+  <data name="Auth.UserNotVerified" xml:space="preserve">
+    <value>Please verify your email before you login.</value>
+  </data>
+  <data name="Auth.UserRevoked" xml:space="preserve">
+    <value>This account is disabled. Contact the administrator.</value>
+  </data>
+  <data name="Auth.AuthenticationRequired" xml:space="preserve">
+    <value>Authentication is required.</value>
+  </data>
+  <data name="Auth.VerificationCodeNotFound" xml:space="preserve">
+    <value>No verification code found for this email.</value>
+  </data>
+  <data name="Auth.VerificationCodeExpired" xml:space="preserve">
+    <value>Verification code expired.</value>
+  </data>
+  <data name="Auth.VerificationCodeInvalid" xml:space="preserve">
+    <value>Invalid verification code.</value>
+  </data>
+  <data name="Auth.RefreshTokenInvalid" xml:space="preserve">
+    <value>The refresh token is invalid or expired.</value>
+  </data>
+  <data name="Auth.PasswordSameAsCurrent" xml:space="preserve">
+    <value>The new password must differ from the current password.</value>
+  </data>
+  <data name="Auth.CodeAlreadySent" xml:space="preserve">
+    <value>A code was sent recently. Please wait before you request a new one.</value>
+  </data>
+  <data name="Auth.EmailVerified" xml:space="preserve">
+    <value>Email verified. You can now login.</value>
+  </data>
+  <data name="Auth.EmailExistsNeutral" xml:space="preserve">
+    <value>If the email you provided exists, a verification code has been sent. Please check your inbox.</value>
+  </data>
+  <data name="Auth.ResetCodeSent" xml:space="preserve">
+    <value>If the email you provided exists, a reset code has been sent. Please check your inbox.</value>
+  </data>
+  <data name="Auth.PasswordChanged" xml:space="preserve">
+    <value>Password changed successfully.</value>
+  </data>
+  <data name="Auth.PasswordReset" xml:space="preserve">
+    <value>Password reset successfully. You can now login.</value>
+  </data>
+  <data name="Auth.Revoked" xml:space="preserve">
+    <value>The account is revoked.</value>
+  </data>
+  <data name="Auth.UnRevoked" xml:space="preserve">
+    <value>The account is active again.</value>
+  </data>
+  <data name="Auth.LoggedOut" xml:space="preserve">
+    <value>Logged out successfully.</value>
+  </data>
+</root>

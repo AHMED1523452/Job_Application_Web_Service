@@ -1,10 +1,10 @@
-using Hangfire;
+using JobApplication.Application.Common.Errors;
 using JobApplication.Application.Features.Auth.DTOs;
 using JobApplication.Application.Interfaces;
 using JobApplication.Application.Patterns;
 using JobApplication.Domain.Entities;
+using JobApplication.Domain.Factories;
 using JobApplication.Infrastructure.Identity;
-using JobApplication.Infrastructure.Persistence;
 using JobApplication.Infrastructure.Services.Email;
 using Microsoft.AspNetCore.Identity;
 using System.Security.Cryptography;
@@ -20,13 +20,15 @@ namespace JobApplication.Infrastructure.Services
         private readonly IUnitOfWork unitOfWork;
         private readonly IPasswordHasher passwordHasher;
         private readonly IEmailNotificationQueue _emailNotificationQueue;
+        private readonly IModelFactory _modelFactory;
 
         public AuthService(UserManager<ApplicationUser> userManager,
                            RoleManager<IdentityRole<Guid>> roleManager,
                            IGenerateJwtToken jwtGenerator,
                            IUnitOfWork unitOfWork,
                            IPasswordHasher passwordHasher,
-                           IEmailNotificationQueue emailNotificationQueue)
+                           IEmailNotificationQueue emailNotificationQueue,
+                           IModelFactory modelFactory)
         {
             _userManager = userManager;
             _roleManager = roleManager;
@@ -34,6 +36,7 @@ namespace JobApplication.Infrastructure.Services
             this.unitOfWork = unitOfWork;
             this.passwordHasher = passwordHasher;
             _emailNotificationQueue = emailNotificationQueue;
+            _modelFactory = modelFactory;
         }
 
 
@@ -62,20 +65,7 @@ namespace JobApplication.Infrastructure.Services
                 Password = request.Password,
                 Address = request.Address
             };
-            var hrProfile = new HrProfile
-            {
-                Name = request.FullName,
-                Address = request.Address,
-                CompanyName = request.CompanyName,
-                CompanyDescription = request.CompanyDescription,
-                CompanyWebsite = request.CompanyWebsite,
-                CompanyIndustry = request.CompanyIndustry,
-                CompanySize = request.CompanySize,
-                CompanyLocation = request.CompanyLocation,
-                CompanyType = request.CompanyType
-            };
-
-            return await RegisterUserAsync(account, "Recruiter", hrProfile, cancellationToken);
+            return await RegisterUserAsync(account, "Recruiter", request, cancellationToken);
         }
 
         public Task<GenericResult<RegisterResponseDTO>> RegisterAdminAsync(
@@ -86,7 +76,7 @@ namespace JobApplication.Infrastructure.Services
         private async Task<GenericResult<RegisterResponseDTO>> RegisterUserAsync(
             RegisterRequestDTO request,
             string roleName,
-            HrProfile? hrProfile,
+            RecruiterRegisterRequestDTO? recruiter,
             CancellationToken cancellationToken)
         {
             var result = new GenericResult<RegisterResponseDTO>();
@@ -95,7 +85,8 @@ namespace JobApplication.Infrastructure.Services
             if (existing is not null)
             {
                 result.IsSuccess = false;
-                result.Message = "Email already registered.";
+                result.Error = ErrorCatalog.Auth.EmailAlreadyRegistered;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -113,15 +104,18 @@ namespace JobApplication.Infrastructure.Services
             {
                 //. returning the description if the process not completed
                 result.IsSuccess = false;
-                result.Message = string.Join(";", create.Errors.Select(e => e.Description));
+                result.Error = ErrorCatalog.Auth.RegistrationFailed(string.Join(";", create.Errors.Select(e => e.Description)));
+                result.Message = result.Error.Message;
                 return result;
             }
 
+            //.Validation for existing role or not
             if (!await _roleManager.RoleExistsAsync(roleName))
             {
                 await _userManager.DeleteAsync(user);
                 result.IsSuccess = false;
-                result.Message = $"The {roleName} role is not configured.";
+                result.Error = ErrorCatalog.Auth.RoleNotConfigured(roleName);
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -130,13 +124,26 @@ namespace JobApplication.Infrastructure.Services
             {
                 await _userManager.DeleteAsync(user);
                 result.IsSuccess = false;
-                result.Message = string.Join(";", roleResult.Errors.Select(e => e.Description));
+                result.Error = ErrorCatalog.Auth.RegistrationFailed(string.Join(";", roleResult.Errors.Select(e => e.Description)));
+                result.Message = result.Error.Message;
                 return result;
             }
 
-            if (hrProfile is not null)
+            if (recruiter is not null)
             {
-                hrProfile.UserId = user.Id;
+                var hrProfile = _modelFactory.CreateHrProfile(
+                    user.Id,
+                    recruiter.FullName,
+                    recruiter.Address,
+                    recruiter.CompanyName,
+                    recruiter.CompanyDescription,
+                    recruiter.CompanyWebsite,
+                    recruiter.CompanyIndustry,
+                    recruiter.CompanySize,
+                    recruiter.CompanyLocation,
+                    recruiter.CompanyType,
+                    user.Id.ToString());
+
                 await unitOfWork.Repository<HrProfile>().AddAsync(hrProfile, cancellationToken);
             }
 
@@ -153,16 +160,12 @@ namespace JobApplication.Infrastructure.Services
                 hashed = rawCode; // fallback (not secure) if hasher missing
             }
 
-            var codeRecord = new VerificationCode
-            {
-                Purpose = VerificationCodePurpose.EmailVerification,
-                Email = request.Email,
-                UserId = user.Id,
-                CodeHash = hashed,
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddMinutes(5),
-                IsUsed = false
-            };
+            var codeRecord = _modelFactory.CreateVerificationCode(
+                user.Id,
+                request.Email,
+                hashed,
+                VerificationCodePurpose.EmailVerification,
+                DateTime.UtcNow.AddMinutes(5));
 
             await unitOfWork.Repository<VerificationCode>().AddAsync(codeRecord, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -174,7 +177,7 @@ namespace JobApplication.Infrastructure.Services
 
             // Return neutral message instructing user to check email
             result.IsSuccess = true;
-            result.Message = "If the email you provided exists, a verification code has been sent. Please check your inbox.";
+            result.Message = ErrorCatalog.Messages.EmailExistsNeutral;
             result.Data = new RegisterResponseDTO(user.Id.ToString(), user.FullName, user.Email, string.Empty, string.Empty);
             return result;
         }
@@ -189,7 +192,8 @@ namespace JobApplication.Infrastructure.Services
             if (user is null)
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid credentials.";
+                result.Error = ErrorCatalog.Auth.InvalidCredentials;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -197,14 +201,16 @@ namespace JobApplication.Infrastructure.Services
             if (!valid)
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid credentials.";
+                result.Error = ErrorCatalog.Auth.InvalidCredentials;
+                result.Message = result.Error.Message;
                 return result;
             }
 
             if (user.IsRevoked || !user.IsActive)
             {
                 result.IsSuccess = false;
-                result.Message = "This account is not allowed to sign in.";
+                result.Error = ErrorCatalog.Auth.UserRevoked;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -212,7 +218,8 @@ namespace JobApplication.Infrastructure.Services
             if (!user.EmailConfirmed)
             {
                 result.IsSuccess = false;
-                result.Message = "Email not verified. Please verify your email before logging in.";
+                result.Error = ErrorCatalog.Auth.UserNotVerified;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -225,13 +232,7 @@ namespace JobApplication.Infrastructure.Services
             var raw = await _jwtGenerator.GenerateRefreshTokenAsync(user.Id.ToString(), user.Email, user.UserName, user.FullName, role, cancellationToken);
             var hashed = await passwordHasher.HashTokenAsync(raw,cancellationToken);
 
-            var refreshEntity = new RefreshToken
-            {
-                TokenHash = hashed,
-                ExpiresAt = DateTime.UtcNow.AddDays(7),
-                IsRevoked = false,
-                UserId = user.Id
-            };
+            var refreshEntity = _modelFactory.CreateRefreshToken(hashed, DateTime.UtcNow.AddDays(7), user.Id);
 
             await unitOfWork.Repository<RefreshToken>().AddAsync(refreshEntity, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -257,10 +258,14 @@ namespace JobApplication.Infrastructure.Services
             var result = new GenericResult<LoginResponseDTO>();
             var parts = request.RefreshToken?.Split('.', 2);
 
-            if (parts is null || parts.Length != 2 || !Guid.TryParse(parts[0], out var tokenId) || string.IsNullOrWhiteSpace(parts[1]))
+            if (parts is null ||
+                         parts.Length != 2 || 
+                        !Guid.TryParse(parts[0], out var tokenId) ||
+                        string.IsNullOrWhiteSpace(parts[1]))
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid refresh token.";
+                result.Error = ErrorCatalog.Auth.RefreshTokenInvalid;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -270,7 +275,8 @@ namespace JobApplication.Infrastructure.Services
             if (stored is null || stored.IsRevoked || stored.ExpiresAt < DateTime.UtcNow)
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid or expired refresh token.";
+                result.Error = ErrorCatalog.Auth.RefreshTokenInvalid;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -278,12 +284,12 @@ namespace JobApplication.Infrastructure.Services
             if (!isValid)
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid refresh token.";
+                result.Error = ErrorCatalog.Auth.RefreshTokenInvalid;
+                result.Message = result.Error.Message;
                 return result;
             }
 
-            stored.IsRevoked = true;
-            stored.RevokedAt = DateTime.UtcNow;
+            stored.Revoke(DateTime.UtcNow);
 
             var user = await _userManager.FindByIdAsync(stored.UserId.ToString());
             if (user is null || !user.IsActive || user.IsRevoked)
@@ -291,7 +297,8 @@ namespace JobApplication.Infrastructure.Services
                 await unitOfWork.Repository<RefreshToken>().EditAsync(stored, cancellationToken);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
                 result.IsSuccess = false;
-                result.Message = "Invalid refresh token.";
+                result.Error = ErrorCatalog.Auth.RefreshTokenInvalid;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -301,13 +308,7 @@ namespace JobApplication.Infrastructure.Services
             var newRaw = await _jwtGenerator.GenerateRefreshTokenAsync(user.Id.ToString(), user.Email!, user.UserName, user.FullName, role, cancellationToken);
             var hashed = await passwordHasher.HashTokenAsync(newRaw, cancellationToken);
 
-            var newRefresh = new RefreshToken
-            {
-                TokenHash = hashed,
-                ExpiresAt = DateTime.UtcNow.AddDays(7),
-                IsRevoked = false,
-                UserId = user.Id
-            };
+            var newRefresh = _modelFactory.CreateRefreshToken(hashed, DateTime.UtcNow.AddDays(7), user.Id);
 
             await unitOfWork.Repository<RefreshToken>().EditAsync(stored, cancellationToken);
             await unitOfWork.Repository<RefreshToken>().AddAsync(newRefresh, cancellationToken);
@@ -323,7 +324,7 @@ namespace JobApplication.Infrastructure.Services
             var result = new GenericResult<string>
             {
                 IsSuccess = true,
-                Message = "If the email you provided exists, a reset code has been sent. Please check your inbox."
+                Message = ErrorCatalog.Messages.ResetCodeSent
             };
 
             var user = await _userManager.FindByEmailAsync(request.Email);
@@ -343,25 +344,23 @@ namespace JobApplication.Infrastructure.Services
             var rawCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
             var hashed = await passwordHasher.HashTokenAsync(rawCode, cancellationToken);
 
-            await unitOfWork.Repository<VerificationCode>().AddAsync(new VerificationCode
-            {
-                Purpose = VerificationCodePurpose.PasswordReset,
-                Email = request.Email,
-                UserId = user.Id,
-                CodeHash = hashed,
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddMinutes(15),
-                IsUsed = false
-            }, cancellationToken);
+            await unitOfWork.Repository<VerificationCode>().AddAsync(
+                _modelFactory.CreateVerificationCode(
+                    user.Id,
+                    request.Email,
+                    hashed,
+                    VerificationCodePurpose.PasswordReset,
+                    DateTime.UtcNow.AddMinutes(5)),
+                cancellationToken);
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
             var html = OtpEmailHtmlBuilder.Build(
-                "Reset Your Password",
-                "Use the code below to reset your password. If you did not request this, you can ignore this email.",
+                "Reset your password",
+                "Use the code below to reset your password. The code expires in 15 minutes. If you did not request this, you can ignore this email.",
                 rawCode);
             await _emailNotificationQueue.QueueAsync(
-                user.Id, request.Email, "Reset your password.", html,
+                user.Id, request.Email, "Reset your password", html,
                 cancellationToken: cancellationToken);
 
             return result;
@@ -382,14 +381,16 @@ namespace JobApplication.Infrastructure.Services
             if (codeRecord is null)
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid or expired reset code.";
+                result.Error = ErrorCatalog.Auth.VerificationCodeInvalid;
+                result.Message = result.Error.Message;
                 return result;
             }
 
             if (codeRecord.ExpiresAt < DateTime.UtcNow)
             {
                 result.IsSuccess = false;
-                result.Message = "Reset code expired.";
+                result.Error = ErrorCatalog.Auth.VerificationCodeExpired;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -397,7 +398,8 @@ namespace JobApplication.Infrastructure.Services
             if (!isValid)
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid or expired reset code.";
+                result.Error = ErrorCatalog.Auth.VerificationCodeInvalid;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -405,7 +407,8 @@ namespace JobApplication.Infrastructure.Services
             if (user is null || user.Id != codeRecord.UserId)
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid or expired reset code.";
+                result.Error = ErrorCatalog.Auth.VerificationCodeInvalid;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -418,8 +421,7 @@ namespace JobApplication.Infrastructure.Services
                 return result;
             }
 
-            codeRecord.IsUsed = true;
-            codeRecord.UsedAt = DateTime.UtcNow;
+            codeRecord.MarkAsUsed(DateTime.UtcNow);
             await unitOfWork.Repository<VerificationCode>().EditAsync(codeRecord, cancellationToken);
             
             //. editing the code record to mark it as used
@@ -438,7 +440,7 @@ namespace JobApplication.Infrastructure.Services
                 cancellationToken: cancellationToken);
 
             result.IsSuccess = true;
-            result.Message = "Password reset successfully. You can now login.";
+            result.Message = ErrorCatalog.Messages.PasswordReset;
             return result;
         }
 
@@ -449,7 +451,7 @@ namespace JobApplication.Infrastructure.Services
         {
             var user = await _userManager.FindByIdAsync(userId.ToString());
             if (user is null)
-                return await Result.FailureAsync<string>("User account was not found.");
+                return await Result.FailureAsync<string>(ErrorCatalog.Auth.UserNotFound);
 
             var changeResult = await _userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
             if (!changeResult.Succeeded)
@@ -487,7 +489,8 @@ namespace JobApplication.Infrastructure.Services
             if (parts is null || parts.Length != 2 || !Guid.TryParse(parts[0], out var tokenId) || string.IsNullOrWhiteSpace(parts[1]))
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid refresh token.";
+                result.Error = ErrorCatalog.Auth.RefreshTokenInvalid;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -497,7 +500,8 @@ namespace JobApplication.Infrastructure.Services
             if (stored is null || stored.IsRevoked || stored.ExpiresAt < DateTime.UtcNow)
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid or expired refresh token.";
+                result.Error = ErrorCatalog.Auth.RefreshTokenInvalid;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -505,17 +509,17 @@ namespace JobApplication.Infrastructure.Services
             if (!isValid)
             {
                 result.IsSuccess = false;
-                result.Message = "Invalid refresh token.";
+                result.Error = ErrorCatalog.Auth.RefreshTokenInvalid;
+                result.Message = result.Error.Message;
                 return result;
             }
 
-            stored.IsRevoked = true;
-            stored.RevokedAt = DateTime.UtcNow;
+            stored.Revoke(DateTime.UtcNow);
             await unitOfWork.Repository<RefreshToken>().EditAsync(stored, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
             result.IsSuccess = true;
-            result.Message = "Logged out successfully.";
+            result.Message = ErrorCatalog.Messages.LoggedOut;
             return result;
         }
 
@@ -526,7 +530,8 @@ namespace JobApplication.Infrastructure.Services
             if (user is null)
             {
                 result.IsSuccess = false;
-                result.Message = "User not found.";
+                result.Error = ErrorCatalog.Auth.UserNotFound;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -543,7 +548,8 @@ namespace JobApplication.Infrastructure.Services
             if (!update.Succeeded)
             {
                 result.IsSuccess = false;
-                result.Message = string.Join("; ", update.Errors.Select(e => e.Description));
+                result.Error = ErrorCatalog.OperationFailed(string.Join("; ", update.Errors.Select(e => e.Description)));
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -563,7 +569,7 @@ namespace JobApplication.Infrastructure.Services
             }
 
             result.IsSuccess = true;
-            result.Message = "User revoked successfully.";
+            result.Message = ErrorCatalog.Messages.Revoked;
             return result;
         }
 
@@ -574,7 +580,8 @@ namespace JobApplication.Infrastructure.Services
             if (user is null)
             {
                 result.IsSuccess = false;
-                result.Message = "User not found.";
+                result.Error = ErrorCatalog.Auth.UserNotFound;
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -584,7 +591,8 @@ namespace JobApplication.Infrastructure.Services
             if (!update.Succeeded)
             {
                 result.IsSuccess = false;
-                result.Message = string.Join("; ", update.Errors.Select(e => e.Description));
+                result.Error = ErrorCatalog.OperationFailed(string.Join("; ", update.Errors.Select(e => e.Description)));
+                result.Message = result.Error.Message;
                 return result;
             }
 
@@ -602,7 +610,7 @@ namespace JobApplication.Infrastructure.Services
             }
 
             result.IsSuccess = true;
-            result.Message = "User unrevoked successfully.";
+            result.Message = ErrorCatalog.Messages.UnRevoked;
             return result;
         }
 

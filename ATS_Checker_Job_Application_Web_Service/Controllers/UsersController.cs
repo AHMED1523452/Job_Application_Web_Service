@@ -1,6 +1,5 @@
-using JobApplication.Application.Features.Users.Commands;
+using JobApplication.Application.Features.Users;
 using JobApplication.Application.Features.Users.DTOs;
-using JobApplication.Application.Features.Users.Queries;
 using JobApplication.Application.Patterns;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;

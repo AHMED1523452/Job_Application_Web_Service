@@ -33,10 +33,7 @@ public sealed class JobDeadlineService : IJobDeadlineService
             || job.ApplicationDeadlineUtc.Value > DateTime.UtcNow)
             return;
 
-        job.jobStatus = JobStatus.Closed;
-        job.IsActive = false;
-        job.UpdatedAt = DateTime.UtcNow;
-        job.UpdatedBy = "system:job-deadline";
+        job.CloseAfterDeadline("system:job-deadline");
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await _cache.InvalidateAsync("job:");

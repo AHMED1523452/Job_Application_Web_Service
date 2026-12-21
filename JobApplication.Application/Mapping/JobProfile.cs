@@ -31,19 +31,6 @@ namespace JobApplication.Application.Mapping
 
             CreateMap<Domain.Entities.Jobs, JobResponseDTO>()
                 .ForMember(dest => dest.PostedAt, opt => opt.MapFrom(src => src.CreatedAt));
-
-            CreateMap<JobRequestDTO, Domain.Entities.Jobs>()
-                .ForMember(dest => dest.Id, opt => opt.Ignore())
-                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore())
-                .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
-                .ForMember(dest => dest.CreatedByIp, opt => opt.Ignore())
-                .ForMember(dest => dest.UpdatedAt, opt => opt.Ignore())
-                .ForMember(dest => dest.UpdatedBy, opt => opt.Ignore())
-                .ForMember(dest => dest.UpdatedByIp, opt => opt.Ignore())
-                .ForMember(dest => dest.LocationPoint, opt => opt.Ignore())
-                .ForMember(dest => dest.JobRequirements, opt => opt.Ignore())
-                .ForMember(dest => dest.HrProfile, opt => opt.Ignore())
-                .ForMember(dest => dest.JobCategory, opt => opt.Ignore());
         }
 
         private static int? ParseYears(string? value) =>

@@ -1,6 +1,5 @@
-using JobApplication.Application.Features.HrProfile.Commands;
+using JobApplication.Application.Features.HrProfile;
 using JobApplication.Application.Features.HrProfile.DTOs;
-using JobApplication.Application.Features.HrProfile.Queries;
 using JobApplication.Application.Patterns;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;

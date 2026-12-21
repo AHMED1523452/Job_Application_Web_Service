@@ -1,6 +1,5 @@
-using JobApplication.Application.Features.Messages.Commands;
+using JobApplication.Application.Features.Messages;
 using JobApplication.Application.Features.Messages.DTOs;
-using JobApplication.Application.Features.Messages.Queries;
 using JobApplication.Application.Patterns;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
